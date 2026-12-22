@@ -14,6 +14,20 @@ import {
 } from "@/types/sdui";
 import { TopBar } from "@/components/navigation/TopBar";
 
+const NON_STRENGTH_PADEL_CATEGORIES = new Set([
+  "CALENTAMIENTO",
+  "CALENTAMIENTO GYM Y PADEL",
+  "BOSU/EQUILIBRIO",
+  "CARDIO",
+  "CARDIO O CALENTAMIENTO",
+  "ESCALERA",
+  "GYM",
+  "PISTA",
+  "SALTOS",
+  "STEP",
+  "VELOCIDAD",
+]);
+
 interface ExercisePageProps {
   params: Promise<{ week: string; day: string; slug: string }>;
 }
@@ -138,6 +152,17 @@ export default function ExercisePlayerPage({ params }: ExercisePageProps) {
     activePlan?.slug === "plan-padel" ||
     activePlan?.slug === "plan_padel";
 
+  const normalizedCategory = (
+    prescription?.category ||
+    catalogExercise?.category ||
+    ""
+  )
+    .trim()
+    .toUpperCase();
+
+  const isNonStrengthPadel =
+    isPadel && NON_STRENGTH_PADEL_CATEGORIES.has(normalizedCategory);
+
   const noteModuleTitle = isPadel
     ? "EXPLICACIÓN DEL EJERCICIO"
     : prescription?.notes
@@ -218,6 +243,41 @@ export default function ExercisePlayerPage({ params }: ExercisePageProps) {
             exercise_slug: decodedSlug,
             name: displayName,
             sets: setsArray,
+            completed_at: new Date().toISOString(),
+          },
+        }),
+      });
+
+      if (res.ok) {
+        await refresh();
+        router.push(`/dashboard/semana/${weekNumber}/dia/${dayNumber}`);
+      } else {
+        setSaving(false);
+      }
+    } catch {
+      setSaving(false);
+    }
+  };
+
+  const handleMarkCompleted = async () => {
+    if (!session?.userId || !workout) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/workout-logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: session.userId,
+          planId: workout.plan_id,
+          workoutId: workout.id,
+          weekNumber,
+          dayName: workout.day_name || `DÍA ${dayNumber}`,
+          enrollmentId: activeEnrollment?.id || null,
+          action: "save_exercise",
+          exerciseLog: {
+            exercise_slug: decodedSlug,
+            name: displayName,
+            sets: [{ set_number: 1, weight_kg: 0, reps_completed: 1, completed: true }],
             completed_at: new Date().toISOString(),
           },
         }),
@@ -383,7 +443,11 @@ export default function ExercisePlayerPage({ params }: ExercisePageProps) {
         </div>
 
         {/* Stopwatch & Suggested Target Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 tabular-nums">
+        <div
+          className={`grid grid-cols-1 gap-4 tabular-nums ${
+            isNonStrengthPadel ? "" : "sm:grid-cols-2"
+          }`}
+        >
           {/* Session Timer */}
           <div className="rounded-2xl bg-black/85 border border-white/10 p-5 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between">
@@ -430,39 +494,41 @@ export default function ExercisePlayerPage({ params }: ExercisePageProps) {
             </button>
           </div>
 
-          {/* Suggested Target */}
-          <div className="rounded-2xl bg-black/85 border border-white/10 p-5 flex flex-col justify-between gap-4">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#A08A56]">
-              OBJETIVO SUGERIDO
-            </span>
+          {/* Suggested Target (solo ejercicios de musculación) */}
+          {!isNonStrengthPadel && (
+            <div className="rounded-2xl bg-black/85 border border-white/10 p-5 flex flex-col justify-between gap-4">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#A08A56]">
+                OBJETIVO SUGERIDO
+              </span>
 
-            <div className="grid grid-cols-3 gap-2 text-center my-auto">
-              <div className="rounded-xl bg-zinc-900/90 border border-white/10 p-3">
-                <span className="block text-xl font-black text-white">
-                  {prescription?.series ?? prescription?.sets ?? "3"}
-                </span>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-400">
-                  SERIES
-                </span>
-              </div>
-              <div className="rounded-xl bg-zinc-900/90 border border-white/10 p-3">
-                <span className="block text-xl font-black text-white">
-                  {prescription?.reps ?? "10"}
-                </span>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-400">
-                  REPS
-                </span>
-              </div>
-              <div className="rounded-xl bg-zinc-900/90 border border-white/10 p-3">
-                <span className="block text-xl font-black text-[#A08A56]">
-                  {prescription?.rest ?? "60s"}
-                </span>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-400">
-                  DESC
-                </span>
+              <div className="grid grid-cols-3 gap-2 text-center my-auto">
+                <div className="rounded-xl bg-zinc-900/90 border border-white/10 p-3">
+                  <span className="block text-xl font-black text-white">
+                    {prescription?.series ?? prescription?.sets ?? "3"}
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-400">
+                    SERIES
+                  </span>
+                </div>
+                <div className="rounded-xl bg-zinc-900/90 border border-white/10 p-3">
+                  <span className="block text-xl font-black text-white">
+                    {prescription?.reps ?? "10"}
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-400">
+                    REPS
+                  </span>
+                </div>
+                <div className="rounded-xl bg-zinc-900/90 border border-white/10 p-3">
+                  <span className="block text-xl font-black text-[#A08A56]">
+                    {prescription?.rest ?? "60s"}
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-400">
+                    DESC
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Exercise Explanation / Vicky's Note Box */}
@@ -479,11 +545,22 @@ export default function ExercisePlayerPage({ params }: ExercisePageProps) {
           </p>
         </div>
 
-        {/* Exercise Telemetry Form */}
-        <form
-          onSubmit={handleSaveExercise}
-          className="rounded-2xl bg-black/90 border border-white/15 p-6 sm:p-8 space-y-5 tabular-nums"
-        >
+        {/* Exercise Telemetry Form or Direct Completion Button */}
+        {isNonStrengthPadel ? (
+          <button
+            type="button"
+            onClick={handleMarkCompleted}
+            disabled={saving}
+            className="w-full min-h-[52px] rounded-xl bg-[#A08A56] hover:bg-[#B59E68] text-black text-xs sm:text-sm font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            <Check className="h-4 w-4" />
+            <span>{saving ? "GUARDANDO..." : "MARCAR COMO COMPLETADO"}</span>
+          </button>
+        ) : (
+          <form
+            onSubmit={handleSaveExercise}
+            className="rounded-2xl bg-black/90 border border-white/15 p-6 sm:p-8 space-y-5 tabular-nums"
+          >
           <h2 className="text-sm font-black uppercase tracking-[0.18em] text-white">
             REGISTRA TU ENTRENAMIENTO
           </h2>
@@ -563,6 +640,7 @@ export default function ExercisePlayerPage({ params }: ExercisePageProps) {
             <span>{saving ? "GUARDANDO..." : "GUARDAR Y CONTINUAR"}</span>
           </button>
         </form>
+        )}
           </>
         )}
       </main>
