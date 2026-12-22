@@ -337,12 +337,15 @@ export default function DashboardPage() {
                       Semana {currentWeek}
                     </h3>
                     <p className="text-xs font-bold text-zinc-400 tabular-nums">
-                      {
-                        (weeksMap.get(currentWeek) || []).filter((d) =>
+                      {(() => {
+                        const trainingDays = (weeksMap.get(currentWeek) || []).filter(
+                          (d) => !d.is_rest_day
+                        );
+                        const completedCount = trainingDays.filter((d) =>
                           completedWorkoutIds.has(d.id)
-                        ).length
-                      }
-                      /{(weeksMap.get(currentWeek) || []).length} Días
+                        ).length;
+                        return `${completedCount}/${trainingDays.length} Días`;
+                      })()}
                     </p>
                   </div>
 
@@ -374,7 +377,9 @@ export default function DashboardPage() {
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       {remainingWeeks.map((wk) => {
-                        const days = weeksMap.get(wk) || [];
+                        const days = (weeksMap.get(wk) || []).filter(
+                          (d) => !d.is_rest_day
+                        );
                         const completedDays = days.filter((d) =>
                           completedWorkoutIds.has(d.id)
                         ).length;

@@ -28,6 +28,29 @@ export function DayCardSDUI({ workout, isCompleted, isCurrent }: DayCardSDUIProp
     )
   );
 
+  if (workout.is_rest_day) {
+    return (
+      <div
+        data-state="rest"
+        className="rounded-2xl p-5 bg-black/60 backdrop-blur-md border border-white/10"
+      >
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-black uppercase tracking-[0.2em] bg-zinc-800 text-zinc-300 tabular-nums">
+              DÍA {workout.day_number}
+            </span>
+          </div>
+          <h3 className="text-lg font-black italic uppercase tracking-tight text-zinc-300">
+            {dayTitle}
+          </h3>
+          <p className="text-xs font-bold uppercase tracking-widest text-zinc-500">
+            {daySubtitle || "DESCANSO"}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <Link
       href={`/dashboard/semana/${workout.week_number}/dia/${workout.day_number}`}
